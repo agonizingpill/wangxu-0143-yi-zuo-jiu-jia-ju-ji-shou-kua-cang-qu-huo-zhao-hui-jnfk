@@ -40,3 +40,29 @@ python3 -m app call recall-collectable-furniture --body '{"query": "oak desk", "
 ```
 
 确认数据的在线传播时，查询 `inspect-lift` 可读取持久化回执。
+
+## 跨仓取货推荐 · 榆木询价单
+
+买家搜「榆木」时，两仓各有一张周四能装车的榆木桌（近仓 4km/450 元、远仓 18km/240 元）；
+62 张松木桌陆续登进也不会把询价单上的榆木挤掉。新增询价单子域（迁移
+`domain/migrations/060_inquiry.sql`，领域模块 `domain/inquiry.py`）：
+
+* `inquiry-item` / `登记货号` 登记在售货号（货号、材质、仓、距买家公里、叫价、周四装车约束）；
+* `create-inquiry-sheet` / `创建询价单` 开一张只问一件货的询价单，并把第一次首推的
+  货号与叫价快照在单上；重试同一意图返回同一张单，不新增；
+* `recommend-inquiry` / `cross-warehouse-recommend` / `取货推荐` 是 5ms 性能热路径：
+  材质硬圈定 + 当日可得性过滤 + 确定性排序（默认近仓优先：距离→叫价→货号；
+  也支持 `rank_by=price|balanced`）；2 榆木 + 62 松木时 40 次查询至少 38 次 < 5ms；
+* `record-sale-stop` / `登记停售记录` 处理晚到停售；首推停后同一张单的当前推荐切换为
+  另一张榆木桌，两张都停返回 `status="out_of_stock"`（无货）；
+* `inspect-inquiry-sheet` / `凭单查询` 随时对回第一次收到的货号和叫价。
+
+```sh
+python3 -m app inquiry-scenario     # 重放整段榆木故事，13 项检查 + 40/38/5ms 性能门
+python3 scripts/run_inquiry_scenario.py
+pytest -q tests/test_elm_inquiry.py
+```
+
+命令字段、全部别名、数据模型与手工走查见 [榆木询价场景](docs/inquiry-scenario.md)。
+既有 `recall-collectable-furniture` 已改为集合式资格查询并支持中文材质排序，
+原有 39 个测试保持通过。

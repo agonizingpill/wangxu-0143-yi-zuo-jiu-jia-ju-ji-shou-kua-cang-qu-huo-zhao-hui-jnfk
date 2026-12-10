@@ -17,6 +17,12 @@ def parser():
     commands = root.add_subparsers(dest="action", required=True)
     commands.add_parser("seed", help="Install demo records without resetting existing state")
     commands.add_parser("demo", help="Replay the business example in a temporary database")
+    commands.add_parser("inquiry-scenario",
+                        help="Replay the elm/松木 cross-warehouse inquiry narrative")
+    commands.add_parser("elm-inquiry-scenario",
+                        help="Alias for the elm inquiry scenario replay")
+    commands.add_parser("cross-warehouse-scenario",
+                        help="Alias for the cross-warehouse inquiry scenario replay")
     commands.add_parser("api", help="Serve the authenticated HTTP API")
     commands.add_parser("gateway", help="Forward HTTP traffic to the API container")
     call = commands.add_parser("call", help="Invoke a business command on the local database")
@@ -60,6 +66,12 @@ def main(argv=None):
             outcome = seed(args.database)
         elif args.action == "demo":
             outcome = demo()
+        elif args.action in ("inquiry-scenario", "elm-inquiry-scenario",
+                             "cross-warehouse-scenario"):
+            from domain import inquiry_scenario
+            scenario_outcome = inquiry_scenario.run(args.database)
+            print(json.dumps(scenario_outcome, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0 if scenario_outcome.get("passed") else 1
         elif args.action == "health":
             return 0 if services.healthy(args.service) else 1
         elif args.action == "monitor":
